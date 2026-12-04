@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum CompatStatus {
+  VERIFIED_API
+  DEEP_LINK_ONLY
+  OCR_ONLY
+  PENDING
+  UNSUPPORTED
+}
+
+enum ConnectorType {
+  API
+  DEEPLINK
+  OCR
+}
+
+enum QueryType {
+  CODE
+  ID
+  NUMBER
+  IMAGE
+}
+
+enum SearchStatus {
+  FOUND
+  NOT_FOUND
+  EXPIRED
+  UNSUPPORTED
+  ERROR
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  searches  Search[]
+  createdAt DateTime @default(now())
+}
+
+model Bookmaker {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  name        String
+  status      CompatStatus @default(PENDING)
+  deepLinkTpl String?
+  verifiedAt  DateTime?
+  connectors  Connector[]
+  searches    Search[]
+}
+
+model Connector {
+  id          String        @id @default(cuid())
+  bookmakerId String
+  bookmaker   Bookmaker     @relation(fields: [bookmakerId], references: [id])
+  type        ConnectorType
+  isEnabled   Boolean       @default(false)
+  config      Json          @default("{}")
+}
+
+model Search {
+  id          String       @id @default(cuid())
+  userId      String?
+  user        User?        @relation(fields: [userId], references: [id])
+  query       String
+  queryType   QueryType
+  status      SearchStatus
+  bookmakerId String?
+  bookmaker   Bookmaker?   @relation(fields: [bookmakerId], references: [id])
+  result      Json?
+  confidence  Float?
+  method      String?
+  createdAt   DateTime     @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  level     String
+  event     String
+  meta      Json?
+  createdAt DateTime @default(now())
+}
